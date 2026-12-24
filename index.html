@@ -38,7 +38,10 @@ section{display:grid;gap:10px;border-top:2px solid var(--line);padding-top:14px}
 #rooms span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{font-size:14px;color:#4a6470}
 #code{font-size:16px;line-height:1.5;font-weight:700;overflow-wrap:anywhere;background:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
-details summary{font-weight:900;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details summary{font-weight:900;font-size:18px;cursor:pointer;min-height:46px;display:flex;align-items:center;justify-content:space-between;background:#efe3c8;border-radius:14px;padding:8px 16px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"展開";font-size:14px;font-weight:700}details[open] summary::after{content:"收起"}
+details h3{font-size:16px;margin:16px 0 6px;font-weight:900}
 details ul{margin:0;padding-left:1.2em;display:grid;gap:6px;font-size:15px}
 #hud{position:fixed;inset:0;pointer-events:none}
 #board{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;background:var(--ink);color:#fff;border-radius:16px;overflow:hidden;max-width:calc(100% - 130px)}
@@ -106,18 +109,35 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:poin
     <h2>和電腦練習</h2>
     <div class="row"><label>電腦強度<select id="lvl"><option value="0">簡單</option><option value="1" selected>普通</option><option value="2">困難</option></select></label><button id="solo">開始練習</button></div>
   </section>
-  <section><details><summary>操作與規則</summary><ul>
-    <li>方向鍵或 WASD 移動，手機用搖桿。</li>
-    <li>J 或空白鍵抽球，K 放小球，L 高吊。球靠近身體時擊球最準，擊球瞬間按住方向可以控制落點。</li>
-    <li>手機在球場上滑動擊球：往哪個方向滑，球就往哪邊飛；滑得越長，力道越大、落點越深。短滑是小球，往下滑是高吊，點一下是擋球。電腦也能用滑鼠拖曳。</li>
-    <li>球員預設右手持拍，球在左側時會自動改用反手拍。反手球速較慢，往右的斜線角度大，往左較難打開。想打正手，就站到球的左邊。左撇子則左右對調，可在主選單勾選。</li>
-    <li>滿力抽球很快，但離身體太遠時容易打出界。</li>
-    <li>手機發球：向上滑動，在綠色區放開。</li>
-    <li>電腦發球：按住擊球鍵集氣，在綠色區放開，球要落在對角發球區。</li>
-    <li>兩次落地：發球和接發球後的第一球，都要等球落地才能打。</li>
-    <li>廚房區：站在網前 7 呎區域內不能截擊，要等球落地。</li>
-    <li>只有發球方能得分，先到指定分數且領先 2 分獲勝。</li>
-  </ul></details></section>
+  <section><details id="help"><summary>操作與規則</summary>
+    <h3>和朋友對打</h3><ul>
+      <li>一人按「開房間」，把邀請連結傳給朋友。</li>
+      <li>朋友打開連結，按「加入朋友的房間」就開打。</li>
+      <li>等待時，房主要讓遊戲畫面開著。</li></ul>
+    <h3>手機操作</h3><ul>
+      <li><b>移動：</b>推左下角的搖桿。白圈是球會落地的位置，先跑過去。</li>
+      <li><b>擊球：</b>球靠近時，另一手在球場上滑動。往哪邊滑，球就往哪邊飛。</li>
+      <li><b>小球：</b>往上短滑，球落在網前。</li>
+      <li><b>抽球：</b>往上長滑，滑越長球越快、越深。</li>
+      <li><b>高吊：</b>往下滑，球會越過對手頭頂。</li>
+      <li><b>擋球：</b>點一下，用普通力道打回去。</li>
+      <li><b>發球：</b>往上滑，刻度停在綠色區時放開。</li></ul>
+    <h3>電腦操作</h3><ul>
+      <li><b>移動：</b>方向鍵或 WASD。</li>
+      <li><b>擊球：</b>J 或空白鍵抽球，K 小球，L 高吊，按住方向可控制落點。也可以用滑鼠拖曳，方法和手機滑動相同。</li>
+      <li><b>發球：</b>按住擊球鍵，刻度在綠色區時放開。</li></ul>
+    <h3>正手、反手與左撇子</h3><ul>
+      <li>球離身體越近打得越準，伸手去搆容易失誤。</li>
+      <li>右手持拍時，球在左側會自動用反手。反手球速較慢，往右的斜線打得開，往左較難。</li>
+      <li>勾選「我是左撇子」後，搖桿移到右下角，持拍手和正反手都左右對調。</li></ul>
+    <h3>比賽規則</h3><ul>
+      <li><b>得分：</b>只有發球方能得分。發球方輸掉這球，就換對手發球。</li>
+      <li><b>獲勝：</b>先到 5、7 或 11 分，而且領先 2 分。</li>
+      <li><b>發球：</b>球要落在對角的發球區，不能落在廚房區。</li>
+      <li><b>兩次落地：</b>接發球要等球落地才能打，發球方的下一球也一樣，之後才能直接在空中擊球。</li>
+      <li><b>廚房區：</b>網前的淺藍色區域。站在裡面不能打還沒落地的球，等球落地就可以。</li>
+      <li><b>失分：</b>球出界、掛網，或在自己這邊落地兩次。</li></ul>
+  </details></section>
 </div>
 
 <div class="panel" id="wait" hidden>
