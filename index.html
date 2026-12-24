@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>匹克球連線對打</title>
-<meta name="claude:search" content="雙人即時連線的匹克球（pickleball）單打遊戲。玩家開房間、把四位數房號給朋友加入，用鍵盤或觸控移動、抽球、放小球、高吊，並遵守廚房區與兩次落地規則計分。也可以單人和電腦練習。畫面是黃昏海邊的立體視角球場，類似網球電玩。">
+<meta name="claude:search" content="雙人即時連線的匹克球（pickleball）單打遊戲。玩家開房間、把四位數房號給朋友加入，用鍵盤或觸控移動、抽球、放小球、高吊，並遵守廚房區與兩次落地規則計分。也可以單人和電腦練習。不需登入，開網址就能對打。畫面是黃昏海邊的立體視角球場，類似網球電玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e3f03a'/%3E%3Cg fill='%238c9718'%3E%3Ccircle cx='10' cy='11' r='3'/%3E%3Ccircle cx='21' cy='11' r='3'/%3E%3Ccircle cx='16' cy='21' r='3'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <style>
 :root{color-scheme:light;--ink:#0d3346;--paper:#fff8ea;--coral:#e4603f;--ball:#e3f03a;--sea:#12577d;--line:#d9ccb2}
@@ -103,19 +106,23 @@ details ul{margin:0;padding-left:1.2em;display:grid;gap:6px;font-size:15px}
 <div class="panel" id="wait" hidden>
   <h1>等朋友加入</h1>
   <p>把房號告訴對手：</p><div id="code"></div>
+  <button class="main" id="share" hidden>傳給朋友</button>
   <button class="main" id="copy">複製邀請</button>
-  <p class="note">對手要能開啟這個頁面並登入 Claude。還沒分享的話，先從這裡邀請：</p>
+  <p class="note" id="how">對手要能開啟這個頁面並登入 Claude。還沒分享的話，先從這裡邀請：</p>
   <div><claude-share></claude-share></div>
   <button class="plain" id="cancel">取消</button>
 </div>
 
 <div id="end" hidden><h2></h2><strong></strong><p></p><button class="main" id="again">再打一場</button><button class="plain" id="home">回主選單</button></div>
 
+<script src="peerjs.min.js"></script>
+<script src="p2p.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('stage'),c=cv.getContext('2d');
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const PAGE_URL='';                        // 填入自己的 artifact 網址，複製邀請時會一併附上連結
+const P2P=!window.claude&&window.P2P&&window.RTCPeerConnection?window.P2P:null; // 在 Claude 裡用 room，其他地方用 WebRTC
+const PAGE_URL=P2P&&location.protocol.startsWith('http')?location.origin+location.pathname:'';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,now=()=>performance.now()/1000;
 
 /* ---------- 規則與物理：單位為英呎，球場 20 x 44，side 0 在 y<0 ---------- */
@@ -442,7 +449,7 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
   peer(){return this.R?.peers().find(p=>p.peer===this.opp)},
   async open(code,host){
     this.quit();const id=++this.seq;this.host=host;this.code=code;this.opp=null;this.on=false;this.rematch=0;this.lost=0;this.seen=null;
-    const R=await this.room.join('pb-'+code);if(id!==this.seq){if(this.R!==R)R.leave().catch(()=>{});return false}
+    const R=await(this.room.p2p?this.room.join(code,host):this.room.join('pb-'+code));if(id!==this.seq){if(this.R!==R)R.leave().catch(()=>{});return false}
     this.R=R;await R.presence({role:host?'host':'guest',name:nick(),opp:null,g:null,p:null,to:+$('to').value});
     if(id!==this.seq)return false;
     this.un=R.onPeers(()=>this.check(),()=>{if(this.on)gone('連線中斷了');else{this.quit();demo();say('連線中斷，請再試一次。')}});
@@ -500,6 +507,9 @@ $('host').onclick=async()=>{
 };
 $('cancel').onclick=()=>{Net.quit();show('menu')};
 $('copy').onclick=async()=>{const t=`來打匹克球！房號 ${$('code').textContent}`+(PAGE_URL?`\n${PAGE_URL}#room-${$('code').textContent}`:'');try{await navigator.clipboard.writeText(t);$('copy').textContent='已複製'}catch{$('copy').textContent='無法複製，請直接唸房號'}};
+const invite=()=>`來打匹克球！房號 ${$('code').textContent}`;
+$('share').onclick=()=>navigator.share({text:invite(),url:PAGE_URL+'#room-'+$('code').textContent}).catch(()=>{});
+if(P2P){$('how').textContent='對手打開邀請連結、按「加入」就能對打，不用登入。等待時請讓這個畫面開著。';$('share').hidden=!(navigator.share&&PAGE_URL);if(!$('share').hidden)$('copy').className='plain'}
 const fromHash=()=>{const h=/^#room-(\d{4})$/.exec(location.hash);if(h&&!$('menu').hidden){$('join').value=h[1];return true}};
 addEventListener('hashchange',fromHash);
 
@@ -513,10 +523,10 @@ function frame(){
 addEventListener('resize',layout);
 demo();const invited=fromHash();requestAnimationFrame(frame);
 (async()=>{
-  let r=null;try{r=await window.claude?.use('room')}catch{}
-  const off=()=>{Net.room=null;$('host').disabled=$('go').disabled=true;rooms();say('這裡無法連線對打。請登入 Claude，並請主人用邀請的方式分享給你。仍可和電腦練習。')};
+  let r=null;try{r=P2P||await window.claude?.use('room')}catch{}
+  const off=()=>{Net.room=null;$('host').disabled=$('go').disabled=true;rooms();say('這裡無法連線對打，仍可和電腦練習。')};
   if(!r)return off();Net.room=r;
-  r.onPeers(rooms,off);r.onConnection(ok=>{if(!Net.room)return;$('host').disabled=$('go').disabled=!ok;say(ok?(invited?'已填好朋友的房號，按「加入」開始。':'已連線。開房間，或輸入朋友的房號。'):'正在連線…')},()=>{});
+  r.onPeers(rooms,off);r.onConnection(ok=>{if(!Net.room)return;$('host').disabled=$('go').disabled=!ok;say(ok?(invited?'已填好朋友的房號，按「加入」開始。':(P2P?'不用登入。開房間，或輸入朋友的房號。':'已連線。開房間，或輸入朋友的房號。')):'正在連線…')},()=>{});
 })();
 }
 </script>
