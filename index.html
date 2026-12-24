@@ -107,7 +107,7 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:poin
   </section>
   <section>
     <h2>和電腦練習</h2>
-    <div class="row"><label>電腦強度<select id="lvl"><option value="0">簡單</option><option value="1" selected>普通</option><option value="2">困難</option></select></label><button id="solo">開始練習</button></div>
+    <div class="row"><label>電腦強度<select id="lvl"><option value="0" selected>簡單</option><option value="1">普通</option><option value="2">困難</option></select></label><button id="solo">開始練習</button></div>
   </section>
   <section><details id="help"><summary>操作與規則</summary>
     <h3>和朋友對打</h3><ul>
@@ -128,6 +128,7 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:poin
       <li><b>發球：</b>按住擊球鍵，刻度在綠色區時放開。</li></ul>
     <h3>正手、反手與左撇子</h3><ul>
       <li>球離身體越近打得越準，伸手去搆容易失誤。</li>
+      <li>球進到你的擊球範圍時會稍微放慢，這時滑動最剛好。</li>
       <li>右手持拍時，球在左側會自動用反手。反手球速較慢，往右的斜線打得開，往左較難。</li>
       <li>勾選「我是左撇子」後，搖桿移到右下角，持拍手和正反手都左右對調。</li></ul>
     <h3>比賽規則</h3><ul>
@@ -163,12 +164,12 @@ const PAGE_URL=P2P&&location.protocol.startsWith('http')?location.origin+locatio
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,now=()=>performance.now()/1000;
 
 /* ---------- 規則與物理：單位為英呎，球場 20 x 44，side 0 在 y<0 ---------- */
-const W=10,L=22,K=7,GR=32,R=.12,STEP=1/120,REACH=3.8,SPEED=15.5;
+const W=10,L=22,K=7,GR=32,R=.12,STEP=1/120,REACH=4.4,SPEED=17;
 const m=i=>i?-1:1;                       // 該側玩家視角與世界座標的換算
 const netH=x=>2.83+.17*Math.min(1,Math.abs(x)/W);
 const REASON={out:'出界',net:'掛網',two:'沒接到',kit:'廚房區截擊',early:'沒等球落地',serve:'發球失誤'};
 const newP=()=>({x:0,y:0,vx:0,vy:0,run:0,sw:9,bh:0,bl:0,rx:0});
-const G={mode:'demo',me:0,ctrl:['ai','ai'],lvl:[1,1],names:['',''],lefty:[0,0],P:[newP(),newP()],S:null,ball:null,t0:0,ai:[{},{}],rate:1,chg:null,buf:null,sw:null,hold:0,shake:0,trail:[],off:null,fx:[]};
+const G={mode:'demo',me:0,ctrl:['ai','ai'],lvl:[1,1],names:['',''],lefty:[0,0],slow:1,P:[newP(),newP()],S:null,ball:null,t0:0,ai:[{},{}],rate:1,chg:null,buf:null,sw:null,hold:0,shake:0,trail:[],off:null,fx:[]};
 window.PB=G;
 
 function flight(b,dt){                    // 推進一步，回傳事件
@@ -220,10 +221,10 @@ function fault(f,r){
 function legal(i){                        // 現在截擊會違反哪條規則
   if(G.ball.n)return'';if(G.S.shots<=2)return'early';if(Math.abs(G.P[i].y)<K+.3)return'kit';return'';
 }
-function serve(i,aim,meter){
+function serve(i,aim,meter,pace=1){
   const s=G.S,sd=serveSide(s),p=G.P[i],d=1.5+meter*23;
   const tx=m(i)*(-sd*5+clamp(aim,-1,1)*3.4),ty=m(i)*d,o={x:p.x+m(i)*hand(i)*.9,y:p.y+m(i)*.6,z:2.2};
-  commit({ph:'rally',shots:1,by:i,k:0,b:aimAt(o,tx,ty,Math.hypot(tx-o.x,ty-o.y)/39)});
+  commit({ph:'rally',shots:1,by:i,k:0,b:aimAt(o,tx,ty,Math.hypot(tx-o.x,ty-o.y)/39/pace)});
 }
 /* 以下以右手持拍說明，左撇子左右對調：球在自己左側就是反手。
    順著揮拍的斜線（正手往左、反手往右）角度大，逆向角度小；反手球速較慢、較不穩，也會自然偏右 */
@@ -250,7 +251,7 @@ function swipeHit(i,g){
   commit({ph:'rally',shots:G.S.shots+1,by:i,k,b:aimAt(o,tx,ty,T)});rate(o,clean,h);
 }
 function rate(o,q,h){G.fx.push({x:o.x,y:o.y,z:o.z+3.6,t:0,txt:(h===HAND[1]?'反手 ':'')+(q>.85?'漂亮':q>.5?'不錯':'勉強')})}
-function strike(i,kind,ax,ay,err){        // kind 0 抽 1 小 2 高吊；3 殺球
+function strike(i,kind,ax,ay,err,pace=1){        // kind 0 抽 1 小 2 高吊；3 殺球
   const b=G.ball,p=G.P[i],bad=legal(i);if(bad){p.sw=0;return fault(i,bad)}
   const h=HAND[isBack(i,b.x)],d=Math.hypot(b.x-p.x,b.y-p.y),q=clamp(1.25-d/REACH,.15,1),e=((1-q)*(err??1)*2.6+(err?err*.7:0))*h.err;
   let vy,k=kind,T;const o={x:b.x,y:b.y,z:Math.max(b.z,.5)};
@@ -259,11 +260,11 @@ function strike(i,kind,ax,ay,err){        // kind 0 抽 1 小 2 高吊；3 殺�
   let vx=ax?ax*(k===1?7.2:8):clamp(b.x*m(i)*.3,-3,3);
   vx=angled(i,h,o.x*m(i),vx)+(Math.random()*2-1)*e;vy+=(Math.random()*2-1)*e*(k===1?.7:1.1);vy=Math.max(vy,1.6);
   const tx=m(i)*vx,ty=m(i)*vy,D=Math.hypot(tx-o.x,ty-o.y);
-  T=k===3?D/58/h.pace:k===0?D/43/h.pace:k===1?.72+D*.016:1.85;
+  T=k===3?D/58/h.pace/pace:k===0?D/43/h.pace/pace:k===1?.72+D*.016:1.85;
   commit({ph:'rally',shots:G.S.shots+1,by:i,k,b:aimAt(o,tx,ty,T)});
   if(i===G.me&&G.mode!=='demo')rate(o,q,h);
 }
-const near=i=>{const b=G.ball,p=G.P[i];return b&&!b.dead&&b.y*p.y>0&&b.z<8.6&&Math.hypot(b.x-p.x,b.y-p.y)<REACH};
+const near=(i,extra=0)=>{const b=G.ball,p=G.P[i];return b&&!b.dead&&b.y*p.y>0&&b.z<8.6&&Math.hypot(b.x-p.x,b.y-p.y)<REACH+extra};
 
 function judge(e){
   const s=G.S,b=G.ball,h=s.by,r=1-h;if(!mine(r))return;
@@ -293,14 +294,14 @@ function human(i,dt){
   if(s.ph!=='rally'&&!settled()){if(s.ph==='ready'&&now()-G.t0>.7)goTo(p,spot(i),26,dt);else move(p,0,0,dt);return bounds(i)}
   if(s.ph==='over')return move(p,0,0,dt);
   const v=G.chg?5:SPEED;move(p,d.x*m(i)*v,d.y*m(i)*v,dt);bounds(i);
-  if(G.sw&&!G.sw.used&&!G.buf&&s.ph==='rally'&&s.by!==i&&near(i)){   // 還在滑，但球快離開了：用目前的手勢打出去
+  if(G.sw&&!G.sw.used&&!G.buf&&s.ph==='rally'&&s.by!==i&&near(i,1.2)){   // 還在滑，但球快離開了：用目前的手勢打出去
     const g=gesture(),dd=Math.hypot(G.ball.x-p.x,G.ball.y-p.y);
     if(g.p>.1&&!legal(i)&&dd>(G.sw.d??9)&&dd>REACH*.55){G.sw.used=1;G.buf={g,t:.1}}G.sw.d=dd;
   }
   if(G.buf&&s.ph==='rally'&&s.by!==i){
     G.buf.t-=dt;
-    if(near(i)){const w=legal(i),l=G.path.land;
-      if(w&&l&&l.t-(G.bt||0)<.32)G.buf.t=Math.max(G.buf.t,.05);    // 快落地了：等它彈起再打
+    if(near(i,1.2)){const w=legal(i),l=G.path.land;
+      if(w&&l&&l.t-(G.bt||0)<.6)G.buf.t=Math.max(G.buf.t,.05);    // 快落地了：等它彈起再打
       else{const{k,g}=G.buf;G.buf=null;return g?swipeHit(i,g):strike(i,k,Math.abs(d.x)>.3?d.x:0,d.y)}}
     if(G.buf&&G.buf.t<=0)G.buf=null;
   }
@@ -315,37 +316,40 @@ function swipeEnd(){
   const s=G.S,i=G.me;G.sw=w;const g=gesture();G.sw=null;const tap=g.p*full()<10;
   if(serving()){if(!tap&&g.dy>0){swiped();serve(i,clamp(g.dx/g.dy*2.2,-1,1),servePow(g))}}
   else if(s.ph==='rally'&&s.by!==i&&!G.buf){
-    if(!tap)swiped();G.buf={g:tap?{dx:0,dy:1,p:.6}:g,t:.32};G.P[i].sw=0;G.P[i].bh=G.P[i].bl=isBack(i,G.ball.x)}
+    if(!tap)swiped();G.buf={g:tap?{dx:0,dy:1,p:.6}:g,t:.42};G.P[i].sw=0;G.P[i].bh=G.P[i].bl=isBack(i,G.ball.x)}
 }
-const meter=()=>{const t=(now()-G.chg.t)/.95%2;return t>1?2-t:t};
+const meter=()=>{const t=(now()-G.chg.t)/1.2%2;return t>1?2-t:t};
 function press(k){
   Snd.wake();if(G.mode==='demo'||!G.S)return;const s=G.S,i=G.me;
   if(s.ph==='ready'&&s.srv===i&&settled()){if(!G.chg)G.chg={t:now(),k}}
-  else if(s.ph==='rally'&&s.by!==i&&!G.buf){G.buf={k,t:.24};G.P[i].sw=0;G.P[i].bh=G.P[i].bl=isBack(i,G.ball.x)}
+  else if(s.ph==='rally'&&s.by!==i&&!G.buf){G.buf={k,t:.34};G.P[i].sw=0;G.P[i].bh=G.P[i].bl=isBack(i,G.ball.x)}
 }
 function release(k){if(G.chg&&G.chg.k===k&&G.S.ph==='ready'){const v=meter();G.chg=null;serve(G.me,dir().x,v)}}
 
-const LV=[{sp:10,err:1.5,miss:.13,out:.2},{sp:13,err:.85,miss:.05,out:.6},{sp:16,err:.4,miss:.015,out:.92}];
+// 電腦強度：sp 跑速、re 反應延遲（秒）、err 失準、miss 漏接、out 看出界球會放掉的機率、pace 來球速度、gap 打向空檔的機率、wide 打多開
+const LV=[{sp:7.5,re:.35,err:1.5,miss:.13,out:.15,pace:.74,gap:.2,wide:.55},{sp:11.5,re:.16,err:.8,miss:.035,out:.6,pace:.92,gap:.5,wide:.85},{sp:14.5,re:.07,err:.4,miss:.015,out:.9,pace:1,gap:.7,wide:1}];
+// 球進到自己的擊球範圍時稍微放慢，讓滑動來得及；連線時由接球方判定，所以雙方都適用
+const SLOW=[.6,.78,.92],ease=()=>G.mode==='solo'?SLOW[G.lvl[1]]:.75;
 function robot(i,dt){
-  const p=G.P[i],s=G.S,a=G.ai[i],lv=LV[G.lvl[i]],g=m(i);
+  const p=G.P[i],s=G.S,a=G.ai[i],lv=LV[G.lvl[i]],g=m(i),ret=s.shots===1,sp=ret?Math.max(lv.sp,12):lv.sp,re=ret?0:lv.re; // 接發球不加延遲
   if(s.ph!=='rally'){if(s.ph==='ready'&&now()-G.t0>.7)goTo(p,spot(i),26,dt);else move(p,0,0,dt);bounds(i);
-    a.w??=.7+Math.random()*.7;if(s.ph==='ready'&&s.srv===i&&settled()&&now()-G.t0>2+a.w)serve(i,Math.random()*2-1,Math.random()<lv.miss?.97:.55+Math.random()*.27);return}
+    a.w??=.7+Math.random()*.7;if(s.ph==='ready'&&s.srv===i&&settled()&&now()-G.t0>2+a.w)serve(i,Math.random()*2-1,Math.random()<lv.miss?.97:.55+Math.random()*.27,lv.pace);return}
   if(s.by===i){const up=s.shots>=3||s.k===1;goTo(p,{x:G.path.land?G.path.land.x*.25:0,y:-g*(up?8.6:21.5)},lv.sp*.85,dt);return bounds(i)}
   if(!a.pt){                              // 每一球只規劃一次
     const l=G.path.land;a.off=(Math.random()<.68?-g:g)*(.8+Math.random()*.8);a.whiff=Math.random()<lv.miss;
     const out=s.shots>1&&l&&(Math.abs(l.x)>W+.5||Math.abs(l.y)>L+.5);a.leave=out&&Math.random()<lv.out;
-    const ok=G.path.filter(q=>q.y*p.y>0&&q.z>.7&&q.z<7.6&&Math.hypot(q.x-p.x,q.y-p.y)-1.5<lv.sp*q.t*.92);
+    const ok=G.path.filter(q=>q.y*p.y>0&&q.z>.7&&q.z<7.6&&Math.hypot(q.x-p.x,q.y-p.y)-1.5<sp*(q.t-re)*.92);
     const vol=s.shots>2?ok.filter(q=>!q.n&&Math.abs(q.y)>K+1&&q.z>2.2):[],bo=ok.filter(q=>q.n===1);
     const best=bo.sort((A,B)=>Math.abs(A.z-2.4)-Math.abs(B.z-2.4))[0];
     a.pt=(vol.length&&(!best||Math.random()<.65)?vol[vol.length>>1]:best)||G.path[G.path.length-1]||{x:p.x,y:p.y,t:9};
   }
-  if(a.leave){move(p,0,0,dt);return}
-  goTo(p,{x:a.pt.x+a.off,y:a.pt.y-g*.4},lv.sp,dt);bounds(i);
+  if(a.leave||G.bt<re){move(p,0,0,dt);return}
+  goTo(p,{x:a.pt.x+a.off,y:a.pt.y-g*.4},sp,dt);bounds(i);
   if(!a.whiff&&G.bt>=a.pt.t-.01&&near(i)&&!legal(i)){
     const close=Math.abs(p.y)<12,opp=G.P[1-i],r=Math.random();
     let k=G.ball.z>4.6?0:close?(r<.62?1:r<.88?0:2):(r<.28?1:r<.9?0:2);
-    const ax=Math.random()<.7?-Math.sign(opp.x*g||1)*(.4+Math.random()*.5):Math.random()*1.4-.7;
-    strike(i,k,ax,Math.random()*.8-.4,lv.err);
+    const ax=(Math.random()<lv.gap?-Math.sign(opp.x*g||1)*(.4+Math.random()*.5):Math.random()*1.4-.7)*lv.wide;
+    strike(i,k,ax,Math.random()*.8-.4,lv.err,lv.pace);
   }
 }
 
@@ -355,8 +359,9 @@ function tick(dt){
     if(G.ctrl[i]==='me')human(i,dt);else if(G.ctrl[i]==='ai')robot(i,dt);else Net.follow(p,dt)}
   if(G.S.ph==='rally'&&G.ball&&G.hold>0&&G.S===G.bs)G.hold-=dt;            // 擊球瞬間的短暫停頓
   else if(G.S.ph==='rally'&&G.ball){
-    G.bt=G.S===G.bs?G.bt+dt*G.rate:0;G.bs=G.S;const s=G.S,b=G.ball;
-    if(b.n<6){const e=flight(b,dt*G.rate);
+    const slow=G.ctrl[1-G.S.by]==='me'&&near(1-G.S.by,.8)&&!legal(1-G.S.by);G.slow=lerp(G.S===G.bs?G.slow:1,slow?ease():1,1-Math.exp(-dt*18));
+    const sd=dt*G.rate*G.slow;G.bt=G.S===G.bs?G.bt+sd:0;G.bs=G.S;const s=G.S,b=G.ball;
+    if(b.n<6){const e=flight(b,sd);
       if(e==='bounce'){Snd.bounce(b.n);G.fx.push({x:b.x,y:b.y,z:0,t:0,c:'#fff',g:1})}
       if(e&&G.S===s)judge(e)}
   }else if(G.ball&&G.S.ev&&now()-G.t0<1.2)flight(G.ball,dt);
