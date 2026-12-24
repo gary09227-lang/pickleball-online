@@ -2,17 +2,19 @@
 
 瀏覽器裡的雙人匹克球單打遊戲。打開網址就能連線對打，不用安裝、不用登入，也不需要自己的伺服器。
 
-**遊戲網址：<https://gary09227-lang.github.io/pickleball-online/>**（需先開啟 GitHub Pages：Settings → Pages → Branch 選 `main`）
+**遊戲網址：<https://gary09227-lang.github.io/pickleball-online/>**
 
 ## 怎麼玩
 
 | 動作 | 電腦 | 手機 |
 | --- | --- | --- |
 | 移動 | 方向鍵或 WASD | 左下搖桿 |
-| 抽球 | J 或空白鍵 | 抽球按鈕 |
-| 放小球 | K | 小球按鈕 |
-| 高吊 | L | 高吊按鈕 |
-| 發球 | 按住擊球鍵，在綠色區放開 | 同左 |
+| 抽球 | J 或空白鍵 | 往上滑，越長越重 |
+| 放小球 | K | 往上短滑 |
+| 高吊 | L | 往下滑 |
+| 發球 | 按住擊球鍵，在綠色區放開 | 往上滑，在綠色區放開 |
+
+滑動的方向決定球往哪邊飛，距離決定力道和深度。電腦也可以用滑鼠拖曳。
 
 採單打發球得分制，有廚房區與兩次落地規則，可選 5、7 或 11 分獲勝，須領先 2 分。
 
@@ -30,7 +32,7 @@
 - `p2p.js`：連線層。可用 `window.P2P_OPTIONS` 換成自己的 PeerServer，同時要修改 `index.html` 內的 Content-Security-Policy。
 - `peerjs.min.js`：PeerJS 1.5.5，MIT 授權（`peerjs.LICENSE.txt`），只移除了 source map 註解
 
-`index.html` 也可以單獨發布成 Claude Artifact，那時會改用 Artifact 的 `room` 功能連線。
+`index.html` 也支援 Claude Artifact 的 `room` 連線。發布前請移除 Content-Security-Policy 標籤與兩個外部 script 標籤。
 
 ## 隱私與安全
 
