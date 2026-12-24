@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>匹克球連線對打</title>
-<meta name="claude:search" content="雙人即時連線的匹克球（pickleball）單打遊戲。玩家開房間、把四位數房號給朋友加入，用搖桿移動、在螢幕上滑動擊球，滑動方向和距離決定落點與力道，也可用鍵盤抽球、放小球、高吊，並遵守廚房區與兩次落地規則計分。也可以單人和電腦練習。不需登入，開網址就能對打。畫面是黃昏海邊的立體視角球場，類似網球電玩。">
+<meta name="claude:search" content="雙人即時連線的匹克球（pickleball）單打遊戲。玩家開房間、把邀請連結傳給朋友加入，用搖桿移動、在螢幕上滑動擊球，滑動方向和距離決定落點與力道，也可用鍵盤抽球、放小球、高吊，並遵守廚房區與兩次落地規則計分。也可以單人和電腦練習。不需登入，開網址就能對打。畫面是黃昏海邊的立體視角球場，類似網球電玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src data:; base-uri 'none'; form-action 'none'">
@@ -37,7 +37,7 @@ section{display:grid;gap:10px;border-top:2px solid var(--line);padding-top:14px}
 #rooms{display:grid;gap:8px}#rooms button{display:flex;justify-content:space-between;gap:10px;background:#efe3c8;color:var(--ink)}
 #rooms span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{font-size:14px;color:#4a6470}
-#code{font-size:72px;line-height:1;font-weight:900;letter-spacing:.08em;user-select:text;-webkit-user-select:text}
+#code{font-size:16px;line-height:1.5;font-weight:700;overflow-wrap:anywhere;background:#fff;border:2px solid var(--line);border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
 details summary{font-weight:900;cursor:pointer;min-height:44px;display:flex;align-items:center}
 details ul{margin:0;padding-left:1.2em;display:grid;gap:6px;font-size:15px}
 #hud{position:fixed;inset:0;pointer-events:none}
@@ -92,12 +92,13 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:poin
 
 <div class="panel" id="menu">
   <div class="top"><h1>匹克球連線對打</h1><claude-share></claude-share></div>
+  <button class="main" id="accept" hidden disabled>加入朋友的房間</button>
   <label>你的名字<input id="nick" maxlength="10" autocomplete="off" placeholder="球友"></label>
   <label class="check"><input type="checkbox" id="lefty">我是左撇子（搖桿在右邊，左手滑動擊球）</label>
   <section>
     <h2>和朋友連線</h2>
     <div class="row"><label>幾分獲勝<select id="to"><option>11</option><option>7</option><option>5</option></select></label><button class="main" id="host" disabled>開房間</button></div>
-    <div class="row"><label>房號<input id="join" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數字"></label><button id="go" disabled>加入</button></div>
+    <div class="row"><label>朋友的邀請<input id="join" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼上邀請連結"></label><button id="go" disabled>加入</button></div>
     <div id="rooms"></div>
     <p class="note" id="net" aria-live="polite">正在連線…</p>
   </section>
@@ -121,7 +122,7 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:poin
 
 <div class="panel" id="wait" hidden>
   <h1>等朋友加入</h1>
-  <p>把房號告訴對手：</p><div id="code"></div>
+  <p>把這個邀請傳給對手：</p><div id="code"></div>
   <button class="main" id="share" hidden>傳給朋友</button>
   <button class="main" id="copy">複製邀請</button>
   <p class="note" id="how">對手要能開啟這個頁面並登入 Claude。還沒分享的話，先從這裡邀請：</p>
@@ -555,8 +556,8 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
     if(!host){
       const full=()=>R.peers().some(p=>p.presence.role==='host'&&p.presence.opp&&p.presence.opp!==this.me());
       const wait=()=>id===this.seq&&!this.on;
-      setTimeout(()=>{if(!wait())return;if(full()){this.quit();say('這間房已經滿了。')}else say('還沒看到房主。請確認房號，並請房主回到遊戲畫面…')},5000);
-      setTimeout(()=>{if(wait()){this.quit();say('找不到這個房號，請確認後再試。')}},60000);
+      setTimeout(()=>{if(!wait())return;if(full()){this.quit();say('這間房已經滿了。')}else say('還沒看到房主，請朋友回到遊戲畫面…')},5000);
+      setTimeout(()=>{if(wait()){this.quit();say('找不到房間，可能已經關閉。請朋友重新開房間，再傳一次邀請。')}},60000);
     }
     return true;
   },
@@ -576,7 +577,7 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
     if(this.host&&G.S.ph==='over'&&this.rematch===G.S.n&&q.rm===G.S.n){const s=G.S;$('end').hidden=true;apply({...s,n:s.n+1,ph:'ready',sc:[0,0],srv:1-s.srv,shots:0,ev:null});place();this.push()}
     else if(G.S.ph==='over'&&q.rm===G.S.n&&this.rematch!==G.S.n&&!$('end').hidden)$('end').children[2].textContent='對手想再打一場！';
   },
-  begin(o,me){this.on=true;this.rtt=.1;this.oat=now();this.ots=0;const a=[nick(),label(o.presence.name)];Snd.wake();play('net',me,me?['net','me']:['me','net'],me?[a[1],a[0]]:a);G.lefty=[0,0];G.lefty[me]=LH();G.lefty[1-me]=o.presence.lh===true?1:0;this.lobby(null)},
+  begin(o,me){this.on=true;invitedTo='';$('accept').hidden=true;$('join').value='';this.rtt=.1;this.oat=now();this.ots=0;const a=[nick(),label(o.presence.name)];Snd.wake();play('net',me,me?['net','me']:['me','net'],me?[a[1],a[0]]:a);G.lefty=[0,0];G.lefty[me]=LH();G.lefty[1-me]=o.presence.lh===true?1:0;this.lobby(null)},
   push(){
     if(!this.on||!this.R||!G.S)return;const p=G.P[G.me],r=v=>+v.toFixed(2);this.last=now();
     this.R.presence({p:[r(p.x),r(p.y),r(p.vx),r(p.vy)],g:G.S,ts:+now().toFixed(3),e:this.ots?[this.ots,+(now()-this.oat).toFixed(3)]:null,rm:this.rematch||null,away:document.hidden||null}).catch(()=>{});
@@ -591,25 +592,31 @@ document.addEventListener('visibilitychange',()=>Net.push());
 const say=t=>{$('net').textContent=t};
 function rooms(){
   const b=$('rooms');b.textContent='';if(!Net.room)return;
-  for(const p of Net.room.peers()){const o=p.presence.open;if(p.sameTab||!o||typeof o.code!=='string'||!/^\d{4}$/.test(o.code))continue;
-    const e=document.createElement('button'),x=document.createElement('span'),y=document.createElement('span');x.textContent=label(o.name)+' 在等人';y.textContent='加入 '+o.code;e.append(x,y);e.onclick=()=>enter(o.code);b.append(e)}
+  for(const p of Net.room.peers()){const o=p.presence.open;if(p.sameTab||!o||typeof o.code!=='string'||!CODE.test(o.code))continue;
+    const e=document.createElement('button'),x=document.createElement('span'),y=document.createElement('span');x.textContent=label(o.name)+' 在等人';y.textContent='加入';e.append(x,y);e.onclick=()=>enter(o.code);b.append(e)}
 }
 async function enter(code){
-  Snd.wake();save();if(!Net.room)return;if(!/^\d{4}$/.test(code))return say('房號是 4 位數字。');
-  say('正在加入 '+code+'…');try{await Net.open(code,false)}catch(e){Net.quit();say('加入失敗，請再試一次。')}
+  Snd.wake();save();if(!Net.room)return;if(!CODE.test(code))return say('這個邀請不完整，請貼上朋友傳來的整段連結。');
+  say('正在加入…');try{await Net.open(code,false)}catch(e){Net.quit();say('加入失敗，請再試一次。')}
 }
-$('go').onclick=()=>enter($('join').value.trim());$('join').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('go').click()};
+$('go').onclick=()=>enter(readCode($('join').value));$('join').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('go').click()};
 $('host').onclick=async()=>{
-  Snd.wake();save();const code=String(1000+Math.floor(Math.random()*9000));$('host').disabled=true;
-  try{if(await Net.open(code,true)&&!Net.on){$('code').textContent=code;$('copy').textContent='複製邀請';show('wait');Net.lobby({code,name:nick()});try{history.replaceState(null,'','#room-'+code)}catch{}}}
+  Snd.wake();save();const code=newCode();$('host').disabled=true;
+  try{if(await Net.open(code,true)&&!Net.on){myCode=code;$('code').textContent=link();$('copy').textContent='複製邀請';show('wait');Net.lobby({code,name:nick()});if(!P2P)try{history.replaceState(null,'','#room-'+code)}catch{}}}
   catch(e){Net.quit();say('開房間失敗，請再試一次。')}$('host').disabled=false;
 };
 $('cancel').onclick=()=>{Net.quit();show('menu')};
-$('copy').onclick=async()=>{const t=`來打匹克球！房號 ${$('code').textContent}`+(PAGE_URL?`\n${PAGE_URL}#room-${$('code').textContent}`:'');try{await navigator.clipboard.writeText(t);$('copy').textContent='已複製'}catch{$('copy').textContent='無法複製，請直接唸房號'}};
-const invite=()=>`來打匹克球！房號 ${$('code').textContent}`;
-$('share').onclick=()=>navigator.share({text:invite(),url:PAGE_URL+'#room-'+$('code').textContent}).catch(()=>{});
-if(P2P){$('how').textContent='對手打開邀請連結、按「加入」就能對打，不用登入。等待時請讓這個畫面開著。';$('share').hidden=!(navigator.share&&PAGE_URL);if(!$('share').hidden)$('copy').className='plain'}
-const fromHash=()=>{const h=/^#room-(\d{4})$/.exec(location.hash);if(h&&!$('menu').hidden){$('join').value=h[1];return true}};
+$('copy').onclick=async()=>{const t=PAGE_URL?invite()+'\n'+link():myCode;try{await navigator.clipboard.writeText(t);$('copy').textContent='已複製'}catch{$('copy').textContent='無法複製，請長按上方文字'}};
+// 房號有 20 個隨機字元（100 bits），無法靠猜測進房
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b&31]).join('');
+const CODE=/^[a-km-np-z2-9]{20}$/;
+const readCode=t=>{const v=t.trim().toLowerCase(),h=/#room-([a-z2-9]{20})(?![a-z0-9])/.exec(v);return h?h[1]:v};
+let myCode='';const link=()=>PAGE_URL?PAGE_URL+'#room-'+myCode:myCode;
+const invite=()=>'來打匹克球！點連結就能加入：';
+$('share').onclick=()=>navigator.share({text:invite(),url:link()}).catch(()=>{});
+if(P2P){$('how').textContent='對手打開連結、按「加入朋友的房間」就能對打，不用登入。連結只給你想一起玩的人，等待時請讓這個畫面開著。';$('share').hidden=!(navigator.share&&PAGE_URL);if(!$('share').hidden)$('copy').className='plain'}
+let invitedTo='';$('accept').onclick=()=>enter(invitedTo);
+const fromHash=()=>{const v=/^#room-/.test(location.hash)?readCode(location.hash):'',ok=CODE.test(v);if(ok)invitedTo=v;$('accept').hidden=!invitedTo;return ok};
 addEventListener('hashchange',fromHash);
 
 /* ---------- 啟動 ---------- */
@@ -623,9 +630,9 @@ addEventListener('resize',layout);
 demo();const invited=fromHash();requestAnimationFrame(frame);
 (async()=>{
   let r=null;try{r=P2P||await window.claude?.use('room')}catch{}
-  const off=()=>{Net.room=null;$('host').disabled=$('go').disabled=true;rooms();say('這裡無法連線對打，仍可和電腦練習。')};
+  const off=()=>{Net.room=null;$('host').disabled=$('go').disabled=$('accept').disabled=true;rooms();say('這裡無法連線對打，仍可和電腦練習。')};
   if(!r)return off();Net.room=r;
-  r.onPeers(rooms,off);r.onConnection(ok=>{if(!Net.room)return;$('host').disabled=$('go').disabled=!ok;say(ok?(invited?'已填好朋友的房號，按「加入」開始。':(P2P?'不用登入。開房間，或輸入朋友的房號。':'已連線。開房間，或輸入朋友的房號。')):'正在連線…')},()=>{});
+  r.onPeers(rooms,off);r.onConnection(ok=>{if(!Net.room)return;$('host').disabled=$('go').disabled=$('accept').disabled=!ok;say(ok?(invited?'你收到一個對打邀請，按「加入朋友的房間」開始。':(P2P?'不用登入。開房間，或貼上朋友的邀請連結。':'已連線。開房間，或貼上朋友的邀請連結。')):'正在連線…')},()=>{});
 })();
 }
 </script>
