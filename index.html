@@ -5,9 +5,9 @@
 <title>匹克球連線對打</title>
 <meta name="claude:search" content="雙人即時連線的匹克球（pickleball）單打遊戲。玩家開房間、把邀請連結傳給朋友加入，用搖桿移動、在螢幕上滑動擊球，滑動方向和距離決定落點與力道，也可用鍵盤抽球、放小球、高吊，並遵守廚房區與兩次落地規則計分。也可以單人和電腦練習。不需登入，開網址就能對打。畫面是黃昏海邊的立體視角球場，類似網球電玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="pb-version" content="4">
+<meta name="pb-version" content="5">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://public.cloud.shiftr.io; img-src data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e3f03a'/%3E%3Cg fill='%238c9718'%3E%3Ccircle cx='10' cy='11' r='3'/%3E%3Ccircle cx='21' cy='11' r='3'/%3E%3Ccircle cx='16' cy='21' r='3'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <style>
@@ -165,7 +165,7 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:poin
 <div id="end" hidden><h2></h2><strong></strong><p></p><button class="main" id="again">再打一場</button><button class="plain" id="home">回主選單</button></div>
 
 <script src="peerjs.min.js"></script>
-<script src="p2p.js?v=4"></script>
+<script src="p2p.js?v=5"></script>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('stage'),c=cv.getContext('2d');
@@ -558,10 +558,10 @@ function showEnd(){
   e.children[0].textContent=w?'你贏了！':'這場輸了';e.children[1].textContent=`${s.sc[G.me]} : ${s.sc[1-G.me]}`;e.children[2].textContent=`對手：${G.names[1-G.me]}`;
   $('again').disabled=false;$('again').textContent='再打一場';$('again').hidden=false;e.hidden=false;
 }
-function gone(text){const e=$('end');Net.quit();$('msg').textContent='';G.S={...G.S,ph:'over'};e.children[0].textContent=text;e.children[1].textContent='';e.children[2].textContent='回主選單可以再開一間房。';$('again').hidden=true;e.hidden=false}
+function gone(text){const e=$('end');keepRoom(null);Net.quit();$('msg').textContent='';G.S={...G.S,ph:'over'};e.children[0].textContent=text;e.children[1].textContent='';e.children[2].textContent='回主選單可以再開一間房。';$('again').hidden=true;e.hidden=false}
 const nick=()=>($('nick').value.trim()||'球友').slice(0,10);
-$('solo').onclick=()=>{Net.quit();Snd.wake();save();G.lvl=[1,+$('lvl').value];G.lefty=[LH(),0];play('solo',0,['me','ai'],[nick(),'電腦']);start(Math.random()<.5?0:1,+$('to').value);place()};
-$('quit').onclick=$('home').onclick=()=>{Net.quit();demo()};
+$('solo').onclick=()=>{keepRoom(null);Net.quit();Snd.wake();save();G.lvl=[1,+$('lvl').value];G.lefty=[LH(),0];play('solo',0,['me','ai'],[nick(),'電腦']);start(Math.random()<.5?0:1,+$('to').value);place()};
+$('quit').onclick=$('home').onclick=()=>{keepRoom(null);Net.quit();demo()};
 $('again').onclick=()=>{if(Net.on){Net.rematch=G.S.n;$('again').disabled=true;$('again').textContent='等對手同意…';Net.push();Net.check()}else{$('end').hidden=true;start(Math.random()<.5?0:1,G.S.to);place()}};
 $('mute').onclick=()=>{Snd.off=!Snd.off;$('mute').textContent=Snd.off?'開聲音':'靜音';$('mute').blur()};
 const LH=()=>$('lefty').checked?1:0,side=()=>document.body.classList.toggle('lefty',!!LH());
@@ -596,16 +596,16 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
     this.R=R;await R.presence({role:host?'host':'guest',name:nick(),lh:LH()?true:null,opp:null,g:null,p:null,away:document.hidden||null,to:+$('to').value});if(P2P)tabs?.postMessage({code,tab:TAB});this.met=0;
     if(id!==this.seq)return false;
     this.un=R.onPeers(()=>this.check(),()=>{if(this.on)gone('連線中斷了');else{this.quit();demo();say('連線中斷，請再試一次。')}});
-    const t0=now(),wait=()=>id===this.seq&&!this.on,diag=x=>x?`狀態：配對${x.signal?'正常':'中斷'}，中繼${x.relays?'正常':'中斷'}，已等 ${Math.round(now()-t0)} 秒`:'';
+    const t0=now(),wait=()=>id===this.seq&&!this.on,diag=x=>x?`狀態：配對${x.signal?'正常':'中斷'}，中繼${x.relays?'正常':'中斷'}，已等 ${Math.round(now()-t0)} 秒（代碼 ${x.code}）`:'';
     const iv=setInterval(()=>{
       if(!wait())return clearInterval(iv);
       this.check();if(!wait())return;
       const x=R.status?.(),off=x&&!x.signal&&!x.relays,t=now()-t0,me=this.me(),ps=R.peers(),o=ps.filter(p=>!p.sameTab&&p.presence.role&&!p.presence.bye);
       const busy=o.some(p=>p.presence.opp&&p.presence.opp!==me),free=o.filter(p=>!p.presence.opp);
-      const text=x?.old?'對方的遊戲還是舊版，請對方重新整理頁面。':free.some(p=>!p.presence.away)?'找到朋友了，準備開始…':free.length?'找到朋友了，但對方切到別的畫面。請朋友回到遊戲，就會自動開始。':off?'這個網路連不上連線服務，正在重試。也可以換 Wi-Fi 或行動網路試試。':'';
+      const text=x?.old?'對方的遊戲還是舊版，請對方重新整理頁面。':free.some(p=>!p.presence.away)?'找到朋友了，準備開始…':free.length?'找到朋友了，但對方切到別的畫面。請朋友回到遊戲，就會自動開始。':x?.half?'找到朋友了，正在確認兩邊都收得到…':busy?'找到房間了，正在等對方接上…':off?'這個網路連不上連線服務，正在重試。也可以換 Wi-Fi 或行動網路試試。':'';
       if(host){$('wstat').textContent=(text||'房間已開好，等朋友加入。')+diag(x);return}
       $('jdiag').textContent=diag(x);
-      if(busy&&!free.length&&t>2){this.quit();return failed('這間房已經滿了。')}
+      if(busy&&!free.length&&t>20){this.quit();return failed('這間房已經滿了。')}
       if(t>600){this.quit();return failed('等太久了。請和朋友約好時間，再試一次。')}
       $('jstat').textContent=text||(t<6?'正在找朋友…':'還沒看到朋友。請朋友也打開同一個連結，兩人都停在這裡就會自動開始。');
     },400);
@@ -617,7 +617,7 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
       // 有人選了我當對手：我是客隊
       const me=this.me(),o=ps.filter(p=>!p.sameTab&&(p.presence.role==='host'||p.presence.role==='guest')&&!p.presence.bye);
       const h=o.find(p=>p.presence.opp===me&&okS(p.presence.g));
-      if(h&&me){this.opp=h.peer;this.begin(h,1);apply(clean(h.presence.g));place();R.presence({opp:h.peer}).catch(()=>{});this.push();return}
+      if(h&&me){this.opp=h.peer;this.begin(h,h.presence.sd===1?0:1);apply(clean(h.presence.g));place();R.presence({opp:h.peer}).catch(()=>{});this.push();return}
       // 否則由順位最前的人發起：房主優先；只有客人時（房主也是點連結進來的）等一下再推一個
       const free=o.filter(p=>!p.presence.opp&&!p.presence.away),rank=(role,id)=>(role==='host'?'0':'1')+id;
       if(!me||document.hidden||!free.length){this.met=0;return}
@@ -627,7 +627,13 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
       this.opp=g.peer;this.begin(g,0);start(Math.random()<.5?0:1,+$('to').value);place();R.presence({opp:g.peer}).catch(()=>{});this.push();
       return;
     }
-    const o=this.peer();if(!o){if(!this.lost)this.lost=now();return}
+    let o=this.peer();
+    if(!o){
+      if(!this.lost)this.lost=now();
+      // 對手的頁面重新載入後會換一個身分回來：等一下就讓他接回原本的比分
+      o=now()-this.lost>2&&ps.find(p=>!p.sameTab&&p.presence.role&&!p.presence.bye&&!p.presence.away&&(!p.presence.opp||p.presence.opp===this.me()));if(!o)return;
+      this.opp=o.peer;this.seen=null;this.ots=0;G.names[1-G.me]=label(o.presence.name);G.lefty[1-G.me]=o.presence.lh===true?1:0;R.presence({opp:o.peer}).catch(()=>{});this.push();
+    }
     this.lost=0;const q=o.presence;if(q.bye)return gone('對手離開了');this.away=!!q.away;
     if(q.p&&q.p!==this.seen&&Array.isArray(q.p)&&q.p.length===4&&q.p.every(num))this.seen=q.p;
     if(num(q.ts)&&q.ts!==this.ots){this.ots=q.ts;this.oat=now()}
@@ -636,14 +642,14 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
     if(this.host&&G.S.ph==='over'&&this.rematch===G.S.n&&q.rm===G.S.n){const s=G.S;$('end').hidden=true;apply({...s,n:s.n+1,ph:'ready',sc:[0,0],srv:1-s.srv,shots:0,ev:null});place();this.push()}
     else if(G.S.ph==='over'&&q.rm===G.S.n&&this.rematch!==G.S.n&&!$('end').hidden)$('end').children[2].textContent='對手想再打一場！';
   },
-  begin(o,me){this.on=true;this.host=!me;keepRoom(null);invitedTo='';$('accept').hidden=true;$('join').value='';this.rtt=.1;this.oat=now();this.ots=0;const a=[nick(),label(o.presence.name)];Snd.wake();play('net',me,me?['net','me']:['me','net'],me?[a[1],a[0]]:a);G.lefty=[0,0];G.lefty[me]=LH();G.lefty[1-me]=o.presence.lh===true?1:0;this.lobby(null)},
+  begin(o,me){this.on=true;this.host=!me;keepRoom(P2P?this.code:null);invitedTo='';$('accept').hidden=true;$('join').value='';this.rtt=.1;this.oat=now();this.ots=0;const a=[nick(),label(o.presence.name)];Snd.wake();play('net',me,me?['net','me']:['me','net'],me?[a[1],a[0]]:a);G.lefty=[0,0];G.lefty[me]=LH();G.lefty[1-me]=o.presence.lh===true?1:0;this.lobby(null)},
   push(){
     if(!this.on||!this.R||!G.S)return;const p=G.P[G.me],r=v=>+v.toFixed(2);this.last=now();
-    this.R.presence({p:[r(p.x),r(p.y),r(p.vx),r(p.vy)],g:G.S,ts:+now().toFixed(3),e:this.ots?[this.ots,+(now()-this.oat).toFixed(3)]:null,rm:this.rematch||null,away:document.hidden||null}).catch(()=>{});
+    this.R.presence({p:[r(p.x),r(p.y),r(p.vx),r(p.vy)],g:G.S,ts:+now().toFixed(3),e:this.ots?[this.ots,+(now()-this.oat).toFixed(3)]:null,rm:this.rematch||null,sd:G.me,away:document.hidden||null}).catch(()=>{});
   },
   follow(p,dt){const s=this.seen;if(!s)return;const a=Math.min(.25,this.rtt/2),k=1-Math.exp(-dt*12),x=clamp(s[0]+s[2]*a,-18,18),y=clamp(s[1]+s[3]*a,-32,32);
     p.x=lerp(p.x,x,k);p.y=lerp(p.y,y,k);p.vx=clamp(s[2],-30,30);p.vy=clamp(s[3],-30,30);p.run+=Math.hypot(p.vx,p.vy)*dt},
-  loop(){if(!this.on)return;if(now()-this.last>.05)this.push();if(this.lost&&now()-this.lost>30)gone('對手離開了')},
+  loop(){if(!this.on)return;if(now()-this.last>.05)this.push();if(this.lost&&now()-this.lost>60)gone('對手離開了')},
   lobby(v){this.room?.presence({open:v}).catch(()=>{})},
   quit(){this.seq++;this.un?.();this.un=null;const R=this.R;this.R=null;this.on=false;this.lost=0;this.away=false;if(R){R.presence({bye:true,role:null}).catch(()=>{});setTimeout(()=>R.leave().catch(()=>{}),400)}this.lobby(null);if(/^#room-/.test(location.hash))try{history.replaceState(null,'','#')}catch{}}
 };
@@ -673,7 +679,7 @@ async function enter(code){
   lastCode=code;show('joining');$('retry').hidden=true;$('jstat').textContent='正在連線…';$('jdiag').textContent='';
   const n=Net.seq;try{await Net.open(code,false)}catch(e){if(Net.seq!==n+2)return;Net.quit();failed('連不上連線服務。請檢查網路，或換 Wi-Fi、行動網路後再試一次。')}
 }
-$('retry').onclick=()=>enter(lastCode);$('jcancel').onclick=()=>{Net.quit();show('menu')};
+$('retry').onclick=()=>enter(lastCode);$('jcancel').onclick=()=>{keepRoom(null);Net.quit();show('menu')};
 $('go').onclick=()=>enter(readCode($('join').value));$('join').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('go').click()};
 // 房主切到通訊軟體時，手機可能把這個頁面關掉重載；記住房號，回來時重開同一間
 const keepRoom=c=>{try{c?sessionStorage.pbRoom=c+' '+Date.now():sessionStorage.removeItem('pbRoom')}catch{}};
@@ -713,7 +719,7 @@ demo();const invited=fromHash();requestAnimationFrame(frame);
   const off=()=>{Net.room=null;$('host').disabled=$('go').disabled=$('accept').disabled=true;rooms();say('這裡無法連線對打，仍可和電腦練習。')};
   if(!r)return off();Net.room=r;
   r.onPeers(rooms,off);r.onConnection(ok=>{if(!Net.room)return;$('host').disabled=$('go').disabled=$('accept').disabled=!ok;say(ok?(invited?'你收到一個對打邀請，按「加入朋友的房間」開始。':(P2P?'不用登入。開房間，或貼上朋友的邀請連結。':'已連線。開房間，或貼上朋友的邀請連結。')):'正在連線…')},()=>{});
-  fresh();const kept=P2P&&keptRoom();if(kept&&(!invited||invitedTo===kept))openRoom(kept);
+  fresh();const kept=P2P&&keptRoom();if(kept&&(!invited||invitedTo===kept))kept===ownCode()?openRoom(kept):enter(kept);
 })();
 }
 </script>
