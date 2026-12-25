@@ -6,7 +6,7 @@
 <meta name="claude:search" content="雙人即時連線的匹克球（pickleball）單打遊戲。玩家開房間、把邀請連結傳給朋友加入，用搖桿移動、在螢幕上滑動擊球，滑動方向和距離決定落點與力道，也可用鍵盤抽球、放小球、高吊，並遵守廚房區與兩次落地規則計分。也可以單人和電腦練習。不需登入，開網址就能對打。畫面是黃昏海邊的立體視角球場，類似網球電玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://0.peerjs.com wss://0.peerjs.com wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; img-src data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e3f03a'/%3E%3Cg fill='%238c9718'%3E%3Ccircle cx='10' cy='11' r='3'/%3E%3Ccircle cx='21' cy='11' r='3'/%3E%3Ccircle cx='16' cy='21' r='3'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <style>
@@ -148,7 +148,16 @@ label.check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:poin
   <button class="main" id="copy">複製邀請</button>
   <p class="note" id="how">對手要能開啟這個頁面並登入 Claude。還沒分享的話，先從這裡邀請：</p>
   <div><claude-share></claude-share></div>
+  <p class="note" id="wstat" aria-live="polite"></p>
   <button class="plain" id="cancel">取消</button>
+</div>
+
+<div class="panel" id="joining" hidden>
+  <h1>加入房間</h1>
+  <p id="jstat" aria-live="polite"></p>
+  <p class="note" id="jdiag"></p>
+  <button class="main" id="retry" hidden>再試一次</button>
+  <button class="plain" id="jcancel">取消</button>
 </div>
 
 <div id="end" hidden><h2></h2><strong></strong><p></p><button class="main" id="again">再打一場</button><button class="plain" id="home">回主選單</button></div>
@@ -529,9 +538,13 @@ function tips(){
   }
   if(t!==lastTip){lastTip=t;$('tip').textContent=t;$('tip').hidden=!t}
   const sp=G.mode!=='demo'&&G.kmh&&now()-G.kmh.t<1.3?G.kmh.v+' km/h':'';if($('speed').textContent!==sp){$('speed').textContent=sp;$('speed').hidden=!sp}
-  const pg=Net.on?`延遲 ${Math.round(Net.rtt*1000)} ms`:'';if($('ping').textContent!==pg){$('ping').textContent=pg;$('ping').hidden=!pg}
+  const pg=Net.on?`延遲 ${Math.round(Net.rtt*1000)} ms${Net.R?.status?.().via==='relay'?'（中繼）':''}`:'';if($('ping').textContent!==pg){$('ping').textContent=pg;$('ping').hidden=!pg}
 }
-function show(id){for(const k of['menu','wait','hud','end'])$(k).hidden=k!==id;keys.l=keys.r=keys.u=keys.d=0;stick.x=stick.y=0;G.sw=null;$('knob').style.transform=''}
+function show(id){awake(id==='wait'||id==='hud');for(const k of['menu','wait','joining','hud','end'])$(k).hidden=k!==id;keys.l=keys.r=keys.u=keys.d=0;stick.x=stick.y=0;G.sw=null;$('knob').style.transform=''}
+// 等待和比賽時不讓螢幕自動關閉
+let lockOn=false,lock=null;
+async function awake(on){lockOn=on;try{if(on&&!lock&&!document.hidden){lock=await navigator.wakeLock?.request('screen');lock?.addEventListener('release',()=>lock=null)}else if(!on&&lock){lock.release();lock=null}}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lockOn)awake(true)});
 function place(){for(const i of[0,1])Object.assign(G.P[i],newP(),spot(i))}
 function demo(){Object.assign(G,{mode:'demo',me:0,lefty:[0,0],ctrl:['ai','ai'],lvl:[2,2],ball:null});start(0,11);place();show('menu');layout()}
 function play(mode,me,ctrl,names){document.activeElement?.blur();Object.assign(G,{mode,me,ctrl,names,ball:null,trail:[],fx:[]});show('hud');layout()}
@@ -578,12 +591,16 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
     this.R=R;await R.presence({role:host?'host':'guest',name:nick(),lh:LH()?true:null,opp:null,g:null,p:null,to:+$('to').value});
     if(id!==this.seq)return false;
     this.un=R.onPeers(()=>this.check(),()=>{if(this.on)gone('連線中斷了');else{this.quit();demo();say('連線中斷，請再試一次。')}});
-    if(!host){
-      const full=()=>R.peers().some(p=>p.presence.role==='host'&&p.presence.opp&&p.presence.opp!==this.me());
-      const wait=()=>id===this.seq&&!this.on;
-      setTimeout(()=>{if(!wait())return;if(full()){this.quit();say('這間房已經滿了。')}else say('還沒看到房主，請朋友回到遊戲畫面…')},5000);
-      setTimeout(()=>{if(wait()){this.quit();say('找不到房間，可能已經關閉。請朋友重新開房間，再傳一次邀請。')}},60000);
-    }
+    const t0=now(),wait=()=>id===this.seq&&!this.on,diag=x=>x?`狀態：配對${x.signal?'正常':'中斷'}，中繼${x.relays?'正常':'中斷'}，已等 ${Math.round(now()-t0)} 秒`:'';
+    const iv=setInterval(()=>{
+      if(!wait())return clearInterval(iv);
+      const x=R.status?.(),off=x&&!x.signal&&!x.relays;
+      if(host){$('wstat').textContent=x?(off?'連線中斷，正在重新連線…':'房間已開好，等朋友加入。')+diag(x):'';return}
+      const h=R.peers().find(p=>p.presence.role==='host'),t=now()-t0;$('jdiag').textContent=diag(x);
+      if(h?.presence.opp&&h.presence.opp!==this.me()){this.quit();return failed('這間房已經滿了。')}
+      if(t>120){this.quit();return failed('找不到房間，可能已經關閉。請朋友重新開房間，再傳一次邀請。')}
+      $('jstat').textContent=h?'找到房主了，準備開始…':off?'這個網路連不上連線服務，正在重試。也可以換 Wi-Fi 或行動網路試試。':t<6?'正在找朋友的房間…':'還沒找到房主。請朋友打開遊戲，停在「等朋友加入」的畫面，這裡會自動連上。';
+    },400);
     return true;
   },
   check(){
@@ -602,7 +619,7 @@ const Net={room:null,R:null,on:false,host:false,opp:null,rtt:.1,seen:null,last:0
     if(this.host&&G.S.ph==='over'&&this.rematch===G.S.n&&q.rm===G.S.n){const s=G.S;$('end').hidden=true;apply({...s,n:s.n+1,ph:'ready',sc:[0,0],srv:1-s.srv,shots:0,ev:null});place();this.push()}
     else if(G.S.ph==='over'&&q.rm===G.S.n&&this.rematch!==G.S.n&&!$('end').hidden)$('end').children[2].textContent='對手想再打一場！';
   },
-  begin(o,me){this.on=true;invitedTo='';$('accept').hidden=true;$('join').value='';this.rtt=.1;this.oat=now();this.ots=0;const a=[nick(),label(o.presence.name)];Snd.wake();play('net',me,me?['net','me']:['me','net'],me?[a[1],a[0]]:a);G.lefty=[0,0];G.lefty[me]=LH();G.lefty[1-me]=o.presence.lh===true?1:0;this.lobby(null)},
+  begin(o,me){this.on=true;keepRoom(null);invitedTo='';$('accept').hidden=true;$('join').value='';this.rtt=.1;this.oat=now();this.ots=0;const a=[nick(),label(o.presence.name)];Snd.wake();play('net',me,me?['net','me']:['me','net'],me?[a[1],a[0]]:a);G.lefty=[0,0];G.lefty[me]=LH();G.lefty[1-me]=o.presence.lh===true?1:0;this.lobby(null)},
   push(){
     if(!this.on||!this.R||!G.S)return;const p=G.P[G.me],r=v=>+v.toFixed(2);this.last=now();
     this.R.presence({p:[r(p.x),r(p.y),r(p.vx),r(p.vy)],g:G.S,ts:+now().toFixed(3),e:this.ots?[this.ots,+(now()-this.oat).toFixed(3)]:null,rm:this.rematch||null,away:document.hidden||null}).catch(()=>{});
@@ -620,17 +637,25 @@ function rooms(){
   for(const p of Net.room.peers()){const o=p.presence.open;if(p.sameTab||!o||typeof o.code!=='string'||!CODE.test(o.code))continue;
     const e=document.createElement('button'),x=document.createElement('span'),y=document.createElement('span');x.textContent=label(o.name)+' 在等人';y.textContent='加入';e.append(x,y);e.onclick=()=>enter(o.code);b.append(e)}
 }
+let lastCode='';
+function failed(t){$('jstat').textContent=t;$('retry').hidden=false}
 async function enter(code){
-  Snd.wake();save();if(!Net.room)return;if(!CODE.test(code))return say('這個邀請不完整，請貼上朋友傳來的整段連結。');
-  say('正在加入…');try{await Net.open(code,false)}catch(e){Net.quit();say('加入失敗，請再試一次。')}
+  Snd.wake();save();if(!CODE.test(code))return say('這個邀請不完整，請貼上朋友傳來的整段連結。');if(!Net.room)return say('還在準備連線，請稍後再按一次。');
+  lastCode=code;show('joining');$('retry').hidden=true;$('jstat').textContent='正在連線…';$('jdiag').textContent='';
+  const n=Net.seq;try{await Net.open(code,false)}catch(e){if(Net.seq!==n+2)return;Net.quit();failed('連不上連線服務。請檢查網路，或換 Wi-Fi、行動網路後再試一次。')}
 }
+$('retry').onclick=()=>enter(lastCode);$('jcancel').onclick=()=>{Net.quit();show('menu')};
 $('go').onclick=()=>enter(readCode($('join').value));$('join').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('go').click()};
-$('host').onclick=async()=>{
-  Snd.wake();save();const code=newCode();$('host').disabled=true;
-  try{if(await Net.open(code,true)&&!Net.on){myCode=code;$('code').textContent=link();$('copy').textContent='複製邀請';show('wait');Net.lobby({code,name:nick()});if(!P2P)try{history.replaceState(null,'','#room-'+code)}catch{}}}
-  catch(e){Net.quit();say('開房間失敗，請再試一次。')}$('host').disabled=false;
-};
-$('cancel').onclick=()=>{Net.quit();show('menu')};
+// 房主切到通訊軟體時，手機可能把這個頁面關掉重載；記住房號，回來時重開同一間
+const keepRoom=c=>{try{c?sessionStorage.pbRoom=c+' '+Date.now():sessionStorage.removeItem('pbRoom')}catch{}};
+const keptRoom=()=>{try{const[c,t]=(sessionStorage.pbRoom||'').split(' ');return CODE.test(c)&&Date.now()-t<18e5?c:null}catch{return null}};
+async function openRoom(code){
+  $('host').disabled=true;say('正在開房間…');
+  try{if(await Net.open(code,true)&&!Net.on){myCode=code;if(P2P)keepRoom(code);$('code').textContent=link();$('copy').textContent='複製邀請';$('wstat').textContent='';show('wait');Net.lobby({code,name:nick()});if(!P2P)try{history.replaceState(null,'','#room-'+code)}catch{}}}
+  catch(e){Net.quit();say('開房間失敗。請檢查網路，或換 Wi-Fi、行動網路後再試一次。')}$('host').disabled=false;
+}
+$('host').onclick=()=>{Snd.wake();save();openRoom(newCode())};
+$('cancel').onclick=()=>{keepRoom(null);Net.quit();show('menu')};
 $('copy').onclick=async()=>{const t=PAGE_URL?invite()+'\n'+link():myCode;try{await navigator.clipboard.writeText(t);$('copy').textContent='已複製'}catch{$('copy').textContent='無法複製，請長按上方文字'}};
 // 房號有 20 個隨機字元（100 bits），無法靠猜測進房
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b&31]).join('');
@@ -658,6 +683,7 @@ demo();const invited=fromHash();requestAnimationFrame(frame);
   const off=()=>{Net.room=null;$('host').disabled=$('go').disabled=$('accept').disabled=true;rooms();say('這裡無法連線對打，仍可和電腦練習。')};
   if(!r)return off();Net.room=r;
   r.onPeers(rooms,off);r.onConnection(ok=>{if(!Net.room)return;$('host').disabled=$('go').disabled=$('accept').disabled=!ok;say(ok?(invited?'你收到一個對打邀請，按「加入朋友的房間」開始。':(P2P?'不用登入。開房間，或貼上朋友的邀請連結。':'已連線。開房間，或貼上朋友的邀請連結。')):'正在連線…')},()=>{});
+  const kept=P2P&&!invited&&keptRoom();if(kept)openRoom(kept);
 })();
 }
 </script>

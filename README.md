@@ -26,12 +26,17 @@
 2. 朋友打開連結，按「加入朋友的房間」。也可以在主選單貼上連結。
 3. 等待時，房主請讓遊戲畫面開著。
 
-兩個瀏覽器以 WebRTC 直接傳資料。配對使用免費的公用服務 [PeerJS Cloud](https://peerjs.com/)，所以它停擺時無法開房間。有些公司網路或行動網路會擋直接連線，這時請其中一方換成 Wi-Fi 試試。
+連線時同時走兩條路，哪條通就用哪條：
+
+- **直連**：用免費的 [PeerJS Cloud](https://peerjs.com/) 配對後，兩個瀏覽器以 WebRTC 直接傳資料，延遲最低。
+- **中繼**：網路擋住直連時（行動網路很常見），改由公用 MQTT 伺服器（EMQX、HiveMQ）轉送。內容以房號衍生的金鑰加密，中繼伺服器看不到內容。
+
+這些都是免費公用服務，沒有可用性保證，正式營運請換成自己的伺服器。
 
 ## 檔案
 
 - `index.html`：遊戲本體
-- `p2p.js`：連線層。可用 `window.P2P_OPTIONS` 換成自己的 PeerServer，同時要修改 `index.html` 內的 Content-Security-Policy。
+- `p2p.js`：連線層。可用 `window.P2P_OPTIONS`、`window.P2P_BROKERS` 換成自己的 PeerServer 與 MQTT 伺服器，同時要修改 `index.html` 內的 Content-Security-Policy。
 - `peerjs.min.js`：PeerJS 1.5.5，MIT 授權（`peerjs.LICENSE.txt`），只移除了 source map 註解
 
 `index.html` 也支援 Claude Artifact 的 `room` 連線。發布前請移除 Content-Security-Policy 標籤與兩個外部 script 標籤。
@@ -40,6 +45,6 @@
 
 - 程式碼不含金鑰或帳號資料，沒有追蹤或分析工具。
 - 名字和設定只存在自己的瀏覽器，連線時名字會傳給對手。
-- 直接連線時，對手的裝置與配對服務可以得知你的 IP；字型從 Google Fonts 載入，Google 也會看到 IP。房號是 20 個隨機字元，陌生人無法靠猜測進房，但拿到連結的人都能加入，請只傳給認識的人。
+- 直接連線時，對手的裝置可以得知你的 IP；配對與中繼服務也會看到連線者的 IP；字型從 Google Fonts 載入，Google 也會看到 IP。房號是 20 個隨機字元，陌生人無法靠猜測進房，但拿到連結的人都能加入，請只傳給認識的人。
 - 對手傳來的資料會先檢查格式與範圍，名字只當作純文字顯示。
 - 比賽結果由玩家的裝置判定，沒有防作弊，適合朋友間娛樂。
