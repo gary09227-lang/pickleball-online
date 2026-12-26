@@ -11,7 +11,7 @@ window.P2P = (() => {
   // hz 是每秒最多送幾則。EMQX 實測每秒超過約 11 則就會丟掉
   const BROKERS = [
     {url: 'wss://mqttgo.io:8084/mqtt', hz: 36},                            // 台灣
-    {url: 'wss://mqttgo.io:8084/mqtt', hz: 36, spare: 20},                 // 第二條線：平常空著專門送擊球，不會排在位置訊息後面；第一條塞住時也能接手
+    {url: 'wss://mqttgo.io:8084/mqtt', hz: 36, spare: 60},                 // 第二條線：平常空著專門送擊球，不會排在位置訊息後面；第一條塞住時才接手（spare 是讓位的毫秒數）
     {url: 'wss://broker.emqx.io:8084/mqtt', hz: 10},
     {url: 'wss://broker.hivemq.com:8884/mqtt', hz: 20},
     {url: 'wss://iot.coreflux.cloud:443/mqtt', hz: 25}                     // 走 443 埠，給只開放一般網頁連線的 Wi-Fi 用
