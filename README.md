@@ -26,17 +26,20 @@
 2. 朋友打開連結，按「加入朋友的房間」。也可以在主選單貼上連結。
 3. 傳完連結回到遊戲畫面，兩人都在房裡就會自動開始。連結一天內可重複使用，也可以按「換一個新連結」。
 
-連線時同時走兩條路，哪條通就用哪條：
+兩邊之間同時保持好幾條路，每條都持續量延遲，平常走最快的一條，它一遲疑就同時走第二條；擊球和計分一律走所有的路：
 
-- **直連**：用免費的 [PeerJS Cloud](https://peerjs.com/) 配對後，兩個瀏覽器以 WebRTC 直接傳資料，延遲最低。
-- **中繼**：網路擋住直連時（行動網路很常見），改由公用 MQTT 伺服器（EMQX、HiveMQ、shiftr.io）轉送，並自動選較快的一個；其中 shiftr.io 走一般網頁用的 443 埠，給限制較嚴的 Wi-Fi 使用；對戰中仍會繼續嘗試升級成直連。兩邊都確認收得到對方才會開始；換網路或重新載入後會自動接回原本的比分。內容以房號衍生的金鑰加密，中繼伺服器看不到內容。
+- **直連**：兩個瀏覽器用 WebRTC 直接傳資料，延遲最低。交換連線資料靠中繼，不必等配對服務。
+- **中繼**：網路擋住直連時（行動網路很常見），由公用 MQTT 伺服器轉送。優先用台灣的 [mqttgo.io](https://mqttgo.io/)，備援是 EMQX、HiveMQ 和 Coreflux；Coreflux 走一般網頁用的 443 埠，給限制較嚴的 Wi-Fi 使用。內容以房號衍生的金鑰加密，中繼伺服器看不到內容。
+- **配對服務**：中繼全部連不上時，改用 [PeerJS Cloud](https://peerjs.com/) 找到對方並直連。
+
+兩邊都確認收得到對方才會開始。換網路、暫時斷線或重新載入後會自動接回原本的比分。畫面上方的「直連」「中繼」是目前走的路。
 
 這些都是免費公用服務，沒有可用性保證，正式營運請換成自己的伺服器。
 
 ## 檔案
 
 - `index.html`：遊戲本體
-- `p2p.js`：連線層。可用 `window.P2P_OPTIONS`、`window.P2P_BROKERS` 換成自己的 PeerServer 與 MQTT 伺服器，同時要修改 `index.html` 內的 Content-Security-Policy。
+- `p2p.js`：連線層。要換成自己的 MQTT 5 伺服器，修改檔案開頭的 `BROKERS`，同時修改 `index.html` 內的 Content-Security-Policy。
 - `peerjs.min.js`：PeerJS 1.5.5，MIT 授權（`peerjs.LICENSE.txt`），只移除了 source map 註解
 
 `index.html` 也支援 Claude Artifact 的 `room` 連線。發布前請移除 Content-Security-Policy 標籤與兩個外部 script 標籤。
